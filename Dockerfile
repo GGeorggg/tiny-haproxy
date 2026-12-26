@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Stage 1: download whitelists (build tools never reach the final image) ----
-FROM alpine:3.22 AS whitelists
+FROM alpine:3.25 AS whitelists
 # hadolint ignore=DL3018
 RUN apk add --no-cache curl ca-certificates jq
 COPY --chmod=755 scripts/fetch-whitelists.sh /usr/local/bin/fetch-whitelists.sh
@@ -28,7 +28,7 @@ RUN git clone --depth 1 --branch 0.2.1 https://github.com/LouisBrunner/avahi2dns
 FROM --platform=$BUILDPLATFORM neilpang/acme.sh:3.1.8 AS acme
 
 # ---- Stage 3: runtime ----
-FROM haproxy:3.4-alpine
+FROM haproxy:3.5-alpine
 
 # Stays root on purpose: dbus-daemon and avahi-daemon need it, and binding ports
 # 80/443 needs it on RouterOS, where the unprivileged-port sysctl cannot be set.
