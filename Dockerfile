@@ -41,7 +41,16 @@ USER 0
 # fixes that are newer than the base image (CVE-2026-124747).
 # hadolint ignore=DL3018
 RUN apk add --no-cache --upgrade busybox busybox-binsh ssl_client \
-    ca-certificates openssl dbus avahi avahi-tools
+    ca-certificates openssl curl dbus avahi avahi-tools
+
+# acme.sh: program files live in the image, state (account, keys, DNS token) in /data/acme
+ADD --checksum=sha256:86aaff8ad8b4fd1c93a3fd376d2f7a90640d904fd84ccb28fdb60bdd72a1a3a7 \
+    https://github.com/acmesh-official/acme.sh/archive/refs/tags/3.1.8.tar.gz /tmp/acme.tar.gz
+RUN mkdir -p /usr/local/share/acme.sh \
+    && tar -xzf /tmp/acme.tar.gz -C /usr/local/share/acme.sh --strip-components=1 \
+    && ln -s /usr/local/share/acme.sh/acme.sh /usr/local/bin/acme.sh \
+    && rm /tmp/acme.tar.gz
+ENV LE_WORKING_DIR=/usr/local/share/acme.sh LE_CONFIG_HOME=/data/acme
 COPY --from=avahi2dns /avahi2dns /usr/local/bin/avahi2dns
 COPY --from=whitelists /out/ /etc/haproxy/whitelists/
 
@@ -50,7 +59,8 @@ COPY spoe-engine.cnf /etc/haproxy/spoe.d/spoe-engine.cnf
 COPY rules.d/ /etc/haproxy/rules.d/
 COPY backends.d/ /etc/haproxy/backends.d/
 COPY avahi-daemon.conf /etc/avahi/avahi-daemon.conf
-COPY --chmod=755 scripts/entrypoint.sh scripts/assemble-config.sh /usr/local/bin/
+COPY --chmod=755 scripts/entrypoint.sh scripts/assemble-config.sh \
+    scripts/acme-issue.sh scripts/acme-deploy.sh /usr/local/bin/
 
 # Certificates are NOT part of the image. Mount /etc/haproxy/certs read-write to persist:
 #   /etc/haproxy/certs/site.pem  (server cert + key; a temporary self-signed one is

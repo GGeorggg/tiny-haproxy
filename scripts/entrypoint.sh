@@ -61,8 +61,9 @@ assemble-config.sh
 (
   while true; do
     sleep 86400
-    if command -v acme.sh >/dev/null 2>&1; then acme.sh --cron --home /data/acme; fi
+    if command -v acme.sh >/dev/null 2>&1; then acme.sh --cron || echo "WARN: acme.sh renewal failed" >&2; fi
   done
 ) &
 
-exec haproxy -f "$CFG"
+# -W: master-worker mode, so SIGUSR2 reloads certificates without dropping connections
+exec haproxy -W -db -f "$CFG"
