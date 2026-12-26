@@ -22,6 +22,11 @@ RUN git clone --depth 1 --branch 0.2.1 https://github.com/LouisBrunner/avahi2dns
     && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" \
        go build -trimpath -ldflags="-s -w" -o /avahi2dns .
 
+# ---- acme.sh ----
+# Only shell scripts are copied, so the build platform's image works for every target.
+# Dependabot updates the tag.
+FROM --platform=$BUILDPLATFORM neilpang/acme.sh:3.1.8 AS acme
+
 # ---- Stage 3: runtime ----
 FROM haproxy:3.5-alpine
 
@@ -41,7 +46,12 @@ USER 0
 # fixes that are newer than the base image (CVE-2026-124747).
 # hadolint ignore=DL3018
 RUN apk add --no-cache --upgrade busybox busybox-binsh ssl_client \
-    ca-certificates openssl dbus avahi avahi-tools
+    ca-certificates openssl curl dbus avahi avahi-tools
+
+# acme.sh: program files live in the image, state (account, keys, DNS token) in /data/acme
+COPY --from=acme --chmod=755 /acmebin/ /usr/local/share/acme.sh/
+RUN ln -s /usr/local/share/acme.sh/acme.sh /usr/local/bin/acme.sh
+ENV LE_WORKING_DIR=/usr/local/share/acme.sh LE_CONFIG_HOME=/data/acme
 COPY --from=avahi2dns /avahi2dns /usr/local/bin/avahi2dns
 COPY --from=whitelists /out/ /etc/haproxy/whitelists/
 
@@ -50,7 +60,8 @@ COPY spoe-engine.cnf /etc/haproxy/spoe.d/spoe-engine.cnf
 COPY rules.d/ /etc/haproxy/rules.d/
 COPY backends.d/ /etc/haproxy/backends.d/
 COPY avahi-daemon.conf /etc/avahi/avahi-daemon.conf
-COPY --chmod=755 scripts/entrypoint.sh scripts/assemble-config.sh /usr/local/bin/
+COPY --chmod=755 scripts/entrypoint.sh scripts/assemble-config.sh \
+    scripts/acme-issue.sh scripts/acme-deploy.sh /usr/local/bin/
 
 # Certificates are NOT part of the image. Mount /etc/haproxy/certs read-write to persist:
 #   /etc/haproxy/certs/site.pem  (server cert + key; a temporary self-signed one is

@@ -36,7 +36,7 @@ regenerated on every container start. Put your real client CA at `ca.crt` in the
 directory. If it is missing, HAProxy still starts, but with a throw-away CA that accepts no
 client certificates (mTLS fails closed), and the entrypoint logs a warning. Replace the file
 and restart to let clients in. `/data` is where acme.sh keeps its state (`--home /data/acme`);
-the image does not install acme.sh yet, so today it only reserves the location.
+run `acme-issue.sh` once to obtain the certificate (see the script header).
 
 ### Backend configuration and rules
 
