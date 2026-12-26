@@ -10,24 +10,6 @@
 #
 # Docs: https://trivy.dev/docs/latest/configuration/filtering/
 
-# 1. Vulnerabilities (Scoped CVE Ignores)
-vulnerabilities:
-  - id: CVE-2026-78669
-    paths:
-      - "usr/local/bin/avahi2dns"
-    statement: >-
-      golang.org/x/net v0.56.0 is statically compiled into the avahi2dns binary (copied
-      from Alpine edge, fixed in x/net 0.60.0). avahi2dns only serves DNS on 127.0.0.1
-      inside the container and runs no HTTP server. Waiting for an Alpine/upstream rebuild.
-    expired_at: 2027-01-06
-
-  - id: CVE-2026-78661
-    paths:
-      - "usr/local/bin/avahi2dns"
-    statement: >-
-      golang.org/x/net v0.56.0 html denial of service issue in statically compiled avahi2dns binary.
-      avahi2dns serves only local mDNS/DNS traffic on 127.0.0.1 and does not process external HTML input.
-    expired_at: 2027-01-06
 # 2. Misconfigurations (IaC & Dockerfile Check Ignores)
 misconfigurations:
   - id: DS-0002
