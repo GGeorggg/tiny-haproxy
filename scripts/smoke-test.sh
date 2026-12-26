@@ -118,7 +118,7 @@ fi
 check "http -> https redirect"        301 "$(c http://127.0.0.1/foo)"
 check "ACME reaches acme backend"     503 "$(c http://127.0.0.1/.well-known/acme-challenge/x)"
 check "https with client cert"        200 "$(c "${MTLS[@]}" https://localhost/)"
-check "https without client cert"     000 "$(c --http1.1 --cacert /certs/ca.crt --connect-to localhost:443:127.0.0.1:443 https://localhost/)"
+check "https without client cert"     403 "$(c --http1.1 --cacert /certs/ca.crt --connect-to localhost:443:127.0.0.1:443 https://localhost/)"
 check "TLS 1.2 refused"               000 "$(c "${MTLS[@]}" --tls-max 1.2 https://localhost/)"
 check "oversized Content-Length"      413 "$(c "${MTLS[@]}" -X POST -H 'Content-Length: 9000000' -H 'Expect:' -d x https://localhost/)"
 hdrs="$(docker run --rm --network "container:$PREFIX-backend" -v "$CERTS:/certs:ro" "$CURL_IMG" \
@@ -148,7 +148,7 @@ else
   echo "PASS  HAProxy started without mounted ca.crt"
 fi
 check "valid client cert rejected (placeholder CA)" 000 "$(c "${MTLS[@]}" https://localhost/)"
-check "https without client cert"                  000 "$(c --http1.1 --cacert /certs/ca.crt --connect-to localhost:443:127.0.0.1:443 https://localhost/)"
+check "https without client cert"                  403 "$(c --http1.1 --cacert /certs/ca.crt --connect-to localhost:443:127.0.0.1:443 https://localhost/)"
 check "http -> https redirect still works"         301 "$(c http://127.0.0.1/foo)"
 
 exit "$fail"
