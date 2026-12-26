@@ -33,7 +33,7 @@ frontend healthz
 # rules.d/*.cfg right after the template, and those lines (use_backend, default_backend)
 # belong to whichever frontend comes last.
 frontend https_in
-    bind *:443 ssl crt /etc/haproxy/certs/site.pem ca-file /etc/haproxy/certs/ca.crt verify required
+    bind *:443 ssl crt /etc/haproxy/certs/site.pem ca-file /etc/haproxy/certs/ca.crt verify optional
     bind *:80
 
     filter spoe engine ip-checker config /etc/haproxy/spoe.d/spoe-engine.cnf
@@ -41,7 +41,16 @@ frontend https_in
     acl is_acme path_beg /.well-known/acme-challenge/
     acl is_allowed_geo src -f /etc/haproxy/whitelists/geoip.lst
     acl is_allowed_asn src -f /etc/haproxy/whitelists/asns.lst
+    # ssl_c_verify is also 0 when no certificate was sent, so ssl_c_used is checked too
+    acl cert_sent ssl_c_used    
     acl cert_valid ssl_c_verify 0
+
+    # Per-host exceptions: one hostname per line in /etc/haproxy/hosts/*.lst (empty by default)
+    http-request set-var(txn.host) hdr(host),host_only,lower
+    acl lan_host var(txn.host) -m str -f /etc/haproxy/hosts/lan.lst
+    acl upload_host var(txn.host) -m str -f /etc/haproxy/hosts/large-upload.lst
+    acl no_mtls_host var(txn.host) -m str -f /etc/haproxy/hosts/no-mtls.lst
+    acl is_lan src 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
 
     # HAProxy evaluates http-request rules first, then redirect, then use_backend,
     # regardless of file order, so the rules below are written in that order.
@@ -53,16 +62,16 @@ frontend https_in
     http-request del-header X-Powered-By
     http-request del-header X-Original-URL
     http-request del-header X-Rewrite-URL
+    http-request del-header X-Forwarded-Proto
 
     http-request deny status 413 if { req.body_size gt 8388608 }
 
     http-request set-header X-Forwarded-Proto https if { ssl_fc }
     http-request set-header X-Real-IP %[src]
 
-    # mTLS is enforced by 'verify required' on the bind (with 'optional' a client without a
-    # certificate still has ssl_c_verify 0). This rule is a second line of defence, and only
-    # applies to TLS: plain HTTP is just redirected below.
-    http-request deny status 403 if { ssl_fc } !cert_valid
+    # mTLS is enforced here, for every host not listed in no-mtls.lst
+    http-request deny status 403 if { ssl_fc } !cert_sent !no_mtls_host
+    http-request deny status 403 if { ssl_fc } !cert_valid !no_mtls_host
 
     http-response del-header Server
     http-response del-header X-Powered-By
