@@ -56,6 +56,7 @@ COPY --from=avahi2dns /avahi2dns /usr/local/bin/avahi2dns
 COPY --from=whitelists /out/ /etc/haproxy/whitelists/
 
 COPY haproxy.cfg.template /usr/local/etc/haproxy/haproxy.cfg.template
+COPY hosts/ /etc/haproxy/hosts/
 COPY spoe-engine.cnf /etc/haproxy/spoe.d/spoe-engine.cnf
 COPY rules.d/ /etc/haproxy/rules.d/
 COPY backends.d/ /etc/haproxy/backends.d/
