@@ -23,7 +23,7 @@ RUN git clone --depth 1 --branch 0.2.1 https://github.com/LouisBrunner/avahi2dns
        go build -trimpath -ldflags="-s -w" -o /avahi2dns .
 
 # ---- Stage 3: runtime ----
-FROM haproxy:3.4-alpine
+FROM haproxy:3.5-alpine
 
 # Stays root on purpose: dbus-daemon and avahi-daemon need it, and binding ports
 # 80/443 needs it on RouterOS, where the unprivileged-port sysctl cannot be set.
