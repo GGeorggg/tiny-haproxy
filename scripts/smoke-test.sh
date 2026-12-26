@@ -37,6 +37,7 @@ trap cleanup EXIT
 
 "$HERE/gen-test-certs.sh" "$CERTS" >/dev/null
 echo "127.0.0.0/8" > "$WL/geoip.lst"; : > "$WL/asns.lst"
+echo "open.test" > "$WL/no-mtls.lst"
 
 docker run -d --name "$PREFIX-backend" "$PY_IMG" \
   python -m http.server 8080 --bind 127.0.0.1 >/dev/null
@@ -100,7 +101,8 @@ check() { # name expected actual
 
 echo "== Phase 1: whitelist contains 127.0.0.0/8"
 start_proxy -v "$WL/geoip.lst:/etc/haproxy/whitelists/geoip.lst:ro" \
-            -v "$WL/asns.lst:/etc/haproxy/whitelists/asns.lst:ro"
+            -v "$WL/asns.lst:/etc/haproxy/whitelists/asns.lst:ro" \
+            -v "$WL/no-mtls.lst:/etc/haproxy/hosts/no-mtls.lst:ro"
 for _ in $(seq 1 20); do [ "$(c "${MTLS[@]}" https://localhost/)" = 200 ] && break; sleep 1; done # backend UP
 if [ "$(c "${MTLS[@]}" https://localhost/)" != 200 ]; then
   echo "---- DIAG: default backend never became healthy" >&2
@@ -118,7 +120,12 @@ fi
 check "http -> https redirect"        301 "$(c http://127.0.0.1/foo)"
 check "ACME reaches acme backend"     503 "$(c http://127.0.0.1/.well-known/acme-challenge/x)"
 check "https with client cert"        200 "$(c "${MTLS[@]}" https://localhost/)"
-check "https without client cert"     000 "$(c --http1.1 --cacert /certs/ca.crt --connect-to localhost:443:127.0.0.1:443 https://localhost/)"
+check "https without client cert"     403 "$(c --http1.1 --cacert /certs/ca.crt --connect-to localhost:443:127.0.0.1:443 https://localhost/)"
+# Same request without a client certificate, only the Host header differs
+NOCERT=(--http1.1 --cacert /certs/ca.crt --connect-to localhost:443:127.0.0.1:443)
+check "no-mtls host without cert"     200 "$(c "${NOCERT[@]}" -H 'Host: open.test' https://localhost/)"
+check "no-mtls host, case and port"   200 "$(c "${NOCERT[@]}" -H 'Host: OPEN.test:443' https://localhost/)"
+check "lookalike host without cert"   403 "$(c "${NOCERT[@]}" -H 'Host: open.test.evil' https://localhost/)"
 check "TLS 1.2 refused"               000 "$(c "${MTLS[@]}" --tls-max 1.2 https://localhost/)"
 check "oversized Content-Length"      413 "$(c "${MTLS[@]}" -X POST -H 'Content-Length: 9000000' -H 'Expect:' -d x https://localhost/)"
 hdrs="$(docker run --rm --network "container:$PREFIX-backend" -v "$CERTS:/certs:ro" "$CURL_IMG" \
@@ -148,7 +155,7 @@ else
   echo "PASS  HAProxy started without mounted ca.crt"
 fi
 check "valid client cert rejected (placeholder CA)" 000 "$(c "${MTLS[@]}" https://localhost/)"
-check "https without client cert"                  000 "$(c --http1.1 --cacert /certs/ca.crt --connect-to localhost:443:127.0.0.1:443 https://localhost/)"
+check "https without client cert"                  403 "$(c --http1.1 --cacert /certs/ca.crt --connect-to localhost:443:127.0.0.1:443 https://localhost/)"
 check "http -> https redirect still works"         301 "$(c http://127.0.0.1/foo)"
 
 exit "$fail"
