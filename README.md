@@ -149,10 +149,9 @@ avahi-resolve -n service-api.local      # works -> avahi + repeater are fine
   to the `haproxy` user itself after binding the ports (`user`/`group` in `global`). The
   whitelists are built in a separate stage by `scripts/fetch-whitelists.sh`, so curl and jq
   never reach the final image.
-- `avahi2dns` is only packaged in Alpine **edge** (community), and the upstream `amd64` release
-  binary is glibc-linked and does not run on Alpine. The Dockerfile therefore copies the binary
-  out of an `alpine:edge` build stage. That makes the version float with edge; pin it with
-  `apk add avahi2dns=<version>` in that stage if you need reproducible builds.
+- The Dockerfile builds `avahi2dns` from source (release 0.2.1, pinned by commit) so that it
+  gets current Go and `golang.org/x/net` security fixes. `x/net` is overridden to 0.64.0;
+  drop that line once an upstream release requires at least that version.
 - Keep `scripts/entrypoint.sh` and the Dockerfile on LF line endings. CRLF breaks the
   shebang.
 

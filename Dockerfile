@@ -8,12 +8,19 @@ COPY --chmod=755 scripts/fetch-whitelists.sh /usr/local/bin/fetch-whitelists.sh
 RUN /usr/local/bin/fetch-whitelists.sh /out
 
 # ---- Stage 2: avahi2dns ----
-# avahi2dns is not in the stable Alpine branch that haproxy:2.8-alpine is built on
-# (only edge/community), so take the binary from a throw-away edge stage instead of
-# mixing edge repositories into the final image.
-FROM alpine:edge AS avahi2dns
+# Built from source: the Alpine edge binary lags behind Go and golang.org/x/net
+# security fixes. Cross-compiles on the build host, so no QEMU for the Go build.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS avahi2dns
+ARG TARGETOS TARGETARCH TARGETVARIANT
 # hadolint ignore=DL3018
-RUN apk add --no-cache avahi2dns && cp "$(command -v avahi2dns)" /avahi2dns
+RUN apk add --no-cache git
+WORKDIR /src
+# Release 0.2.1, pinned by commit. Drop the x/net override once upstream requires >= 0.64.0.
+RUN git clone --depth 1 --branch 0.2.1 https://github.com/LouisBrunner/avahi2dns . \
+    && test "$(git rev-parse HEAD)" = 2b3106a70921d9264b2f9f14298c03f2867970bf \
+    && go get golang.org/x/net@v0.64.0 \
+    && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" \
+       go build -trimpath -ldflags="-s -w" -o /avahi2dns .
 
 # ---- Stage 3: runtime ----
 FROM haproxy:3.4-alpine
@@ -30,8 +37,11 @@ USER 0
 # (haproxy.cfg.template) queries that. avahi-tools provides avahi-resolve for debugging.
 # See README.md. Alpine package pins go stale with every security rebuild, so they
 # are intentionally not pinned.
+# busybox, busybox-binsh and ssl_client are listed with --upgrade to pick up security
+# fixes that are newer than the base image (CVE-2026-124747).
 # hadolint ignore=DL3018
-RUN apk add --no-cache ca-certificates openssl dbus avahi avahi-tools
+RUN apk add --no-cache --upgrade busybox busybox-binsh ssl_client \
+    ca-certificates openssl dbus avahi avahi-tools
 COPY --from=avahi2dns /avahi2dns /usr/local/bin/avahi2dns
 COPY --from=whitelists /out/ /etc/haproxy/whitelists/
 

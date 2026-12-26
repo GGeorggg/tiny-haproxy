@@ -19,7 +19,7 @@ fail=0
 
 mkdir -p "$LOGDIR"
 
-# shellcheck disable=SC2317  # invoked via trap
+# shellcheck disable=SC2317,SC2329  # invoked via trap
 cleanup() {
   # Capture logs BEFORE removing containers. Cap each to 200 lines so the
   # CI step summary stays under GitHub's 1 MB limit even when HAProxy is
