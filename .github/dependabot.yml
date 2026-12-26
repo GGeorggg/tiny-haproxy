@@ -10,7 +10,7 @@ updates:
       actions:
         patterns: ["*"]
 
-  # Tracks every FROM line in the Dockerfile (haproxy runtime + alpine builder stage)
+  # Tracks every FROM line in the Dockerfile (haproxy, alpine, golang, acme.sh)
   - package-ecosystem: "docker"
     directory: "/"
     schedule:

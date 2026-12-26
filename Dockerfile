@@ -22,6 +22,11 @@ RUN git clone --depth 1 --branch 0.2.1 https://github.com/LouisBrunner/avahi2dns
     && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" GOARM="${TARGETVARIANT#v}" \
        go build -trimpath -ldflags="-s -w" -o /avahi2dns .
 
+# ---- acme.sh ----
+# Only shell scripts are copied, so the build platform's image works for every target.
+# Dependabot updates the tag.
+FROM --platform=$BUILDPLATFORM neilpang/acme.sh:3.1.8 AS acme
+
 # ---- Stage 3: runtime ----
 FROM haproxy:3.4-alpine
 
@@ -44,12 +49,8 @@ RUN apk add --no-cache --upgrade busybox busybox-binsh ssl_client \
     ca-certificates openssl curl dbus avahi avahi-tools
 
 # acme.sh: program files live in the image, state (account, keys, DNS token) in /data/acme
-ADD --checksum=sha256:86aaff8ad8b4fd1c93a3fd376d2f7a90640d904fd84ccb28fdb60bdd72a1a3a7 \
-    https://github.com/acmesh-official/acme.sh/archive/refs/tags/3.1.8.tar.gz /tmp/acme.tar.gz
-RUN mkdir -p /usr/local/share/acme.sh \
-    && tar -xzf /tmp/acme.tar.gz -C /usr/local/share/acme.sh --strip-components=1 \
-    && ln -s /usr/local/share/acme.sh/acme.sh /usr/local/bin/acme.sh \
-    && rm /tmp/acme.tar.gz
+COPY --from=acme --chmod=755 /acmebin/ /usr/local/share/acme.sh/
+RUN ln -s /usr/local/share/acme.sh/acme.sh /usr/local/bin/acme.sh
 ENV LE_WORKING_DIR=/usr/local/share/acme.sh LE_CONFIG_HOME=/data/acme
 COPY --from=avahi2dns /avahi2dns /usr/local/bin/avahi2dns
 COPY --from=whitelists /out/ /etc/haproxy/whitelists/

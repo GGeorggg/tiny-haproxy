@@ -12,7 +12,7 @@ SERVER="${ACME_SERVER:-letsencrypt}"
 acme.sh --register-account --server "$SERVER" -m "$ACME_EMAIL"
 
 rc=0
-acme.sh --issue --server "$SERVER" --dns "$ACME_DNS" --keylength ec-256 \
+acme.sh --issue --server "$SERVER" --dns "$ACME_DNS" --keylength ec-384 \
   -d "$DOMAIN" -d "*.$DOMAIN" || rc=$?
 # 2 = skipped, the existing certificate is not due yet
 if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then exit "$rc"; fi
